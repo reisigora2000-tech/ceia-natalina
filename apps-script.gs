@@ -4,8 +4,8 @@
 // Copie a URL que termina em /exec e cole em API_URL no arquivo site/app.js.
 
 const SHEET = "Respostas";
-const HEAD = ["id", "atualizado", "nome", "presenca", "pessoas", "comida", "dieta", "prato", "bebidas", "bebidaQual", "prenda", "prendaQual"];
-const DIETAS = ["carnista", "vegetariano", "vegano"];
+const HEAD = ["id", "atualizado", "nome", "presenca", "pessoas", "comida", "dietaSalgado", "dietaDoce", "prato", "bebidas", "bebidaQual", "prenda", "prendaQual"];
+const DIETAS = { salgado: ["carnista", "vegetariano", "vegano"], doce: ["tradicional", "vegano"] };
 const BEBIDAS = ["Cerveja", "Vinho", "Espumante", "Destilado", "Drink pronto", "Refri / suco", "Água / gelo", "Outro"];
 
 function sheet_() {
@@ -29,7 +29,7 @@ function doPost(e) {
     if (d.action !== "rsvp" || !d.id || !d.nome) return json_({ ok: false, error: "dados inválidos" });
     const row = [
       clean_(d.id), new Date(), clean_(d.nome, 60), clean_(d.presenca, 10), Math.max(0, Math.min(6, +d.pessoas || 0)),
-      clean_(d.comida, 10), clean_(d.dieta, 15), clean_(d.prato), (d.bebidas || []).map(String).join(", ").slice(0, 200),
+      clean_(d.comida, 10), clean_(d.dietaSalgado, 15), clean_(d.dietaDoce, 15), clean_(d.prato), (d.bebidas || []).map(String).join(", ").slice(0, 200),
       clean_(d.bebidaQual), clean_(d.prenda, 5), clean_(d.prendaQual),
     ];
     const sh = sheet_();
@@ -50,7 +50,7 @@ function doGet(e) {
 
 function summary_() {
   const comida = {};
-  ["salgado", "doce"].forEach((c) => { comida[c] = {}; DIETAS.forEach((t) => (comida[c][t] = 0)); });
+  ["salgado", "doce"].forEach((c) => { comida[c] = {}; DIETAS[c].forEach((t) => (comida[c][t] = 0)); });
   const bebidas = {}; BEBIDAS.forEach((b) => (bebidas[b] = 0));
   const s = { pessoas: 0, talvez: 0, respostas: 0, prendas: 0, comida, bebidas };
   const sh = sheet_();
@@ -61,9 +61,8 @@ function summary_() {
     if (o.presenca === "talvez") s.talvez += +o.pessoas || 0;
     if (o.presenca !== "sim") return;
     s.pessoas += +o.pessoas || 0;
-    if (o.comida && o.dieta && DIETAS.includes(o.dieta)) {
-      (o.comida === "ambos" ? ["salgado", "doce"] : [o.comida]).forEach((c) => { if (comida[c]) comida[c][o.dieta]++; });
-    }
+    if (DIETAS.salgado.includes(o.dietaSalgado)) comida.salgado[o.dietaSalgado]++;
+    if (DIETAS.doce.includes(o.dietaDoce)) comida.doce[o.dietaDoce]++;
     String(o.bebidas || "").split(", ").filter(Boolean).forEach((b) => (bebidas[b] = (bebidas[b] || 0) + 1));
     if (o.prenda === "sim") s.prendas++;
   });

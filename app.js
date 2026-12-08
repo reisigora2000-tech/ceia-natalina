@@ -4,7 +4,7 @@ const API_URL = "";
 const GROUP_URL = "";
 
 const STORE_KEY = "ceia-natalina-2026-rsvp";
-const DIETAS = ["carnista", "vegetariano", "vegano"];
+const DIETAS = { salgado: ["carnista", "vegetariano", "vegano"], doce: ["tradicional", "vegano"] };
 const BEBIDAS = ["Cerveja", "Vinho", "Espumante", "Destilado", "Drink pronto", "Refri / suco", "Água / gelo", "Outro"];
 
 const $ = (s) => document.querySelector(s);
@@ -41,9 +41,12 @@ document.querySelectorAll("[data-step]").forEach((b) =>
 function syncComing() {
   coming.classList.toggle("off", form.presenca.value === "nao");
   $("#prendaWrap").hidden = form.prenda.value !== "sim";
+  const c = form.comida.value;
+  $("#wrapSalgado").hidden = !(c === "salgado" || c === "ambos");
+  $("#wrapDoce").hidden = !(c === "doce" || c === "ambos");
 }
 form.addEventListener("change", (e) => {
-  if (e.target.name === "presenca" || e.target.name === "prenda") syncComing();
+  if (["presenca", "prenda", "comida"].includes(e.target.name)) syncComing();
   err.textContent = "";
 });
 
@@ -54,7 +57,8 @@ function readForm() {
     presenca: f.get("presenca") || "",
     pessoas: +f.get("pessoas") || 1,
     comida: f.get("comida") || "",
-    dieta: f.get("dieta") || "",
+    dietaSalgado: ["salgado", "ambos"].includes(f.get("comida")) ? f.get("dietaSalgado") || "" : "",
+    dietaDoce: ["doce", "ambos"].includes(f.get("comida")) ? f.get("dietaDoce") || "" : "",
     prato: (f.get("prato") || "").trim(),
     bebidas: f.getAll("bebidas"),
     bebidaQual: (f.get("bebidaQual") || "").trim(),
@@ -80,7 +84,8 @@ function validate(d) {
   if (!d.presenca) return "Diz se você vem.";
   if (d.presenca === "nao") return "";
   if (!d.comida) return "Marca se vai levar salgado, doce ou meio a meio.";
-  if (!d.dieta) return "Marca se o prato é carnista, vegetariano ou vegano.";
+  if ((d.comida === "salgado" || d.comida === "ambos") && !d.dietaSalgado) return "Marca se o salgado é carnista, vegetariano ou vegano.";
+  if ((d.comida === "doce" || d.comida === "ambos") && !d.dietaDoce) return "Marca se o doce é tradicional ou vegano.";
   if (!d.bebidas.length) return "Marca pelo menos um tipo de bebida.";
   if (!d.prenda) return "Diz se vai levar prenda pro bingo.";
   return "";
@@ -107,7 +112,7 @@ form.addEventListener("submit", async (e) => {
 
   const prev = load();
   const payload = { id: (prev && prev.id) || newId(), ...d };
-  if (d.presenca === "nao") Object.assign(payload, { pessoas: 0, comida: "", dieta: "", prato: "", bebidas: [], bebidaQual: "", prenda: "", prendaQual: "" });
+  if (d.presenca === "nao") Object.assign(payload, { pessoas: 0, comida: "", dietaSalgado: "", dietaDoce: "", prato: "", bebidas: [], bebidaQual: "", prenda: "", prendaQual: "" });
 
   const btn = $("#submit");
   btn.disabled = true; btn.textContent = "Enviando…";
@@ -136,8 +141,10 @@ function showDone(d) {
   } else {
     kicker.textContent = d.presenca === "talvez" ? "Anotado como talvez" : "Presença confirmada";
     title.textContent = d.presenca === "talvez" ? `Tomara que dê, ${first}!` : `Tá confirmado, ${first}!`;
-    const leva = d.comida === "ambos" ? "salgado e doce" : d.comida;
-    const prato = `${leva} ${d.dieta}${d.prato ? ` (${d.prato})` : ""}`;
+    const partes = [];
+    if (d.dietaSalgado) partes.push(`salgado ${d.dietaSalgado}`);
+    if (d.dietaDoce) partes.push(`doce ${d.dietaDoce}`);
+    const prato = `${partes.join(" e ")}${d.prato ? ` (${d.prato})` : ""}`;
     const beb = d.bebidas.join(", ").toLowerCase() + (d.bebidaQual ? ` (${d.bebidaQual})` : "");
     const gente = d.pessoas > 1 ? `Vocês são ${d.pessoas}. ` : "";
     const prenda = d.prenda === "sim" ? ` E uma prenda pro bingo${d.prendaQual ? ` (${d.prendaQual})` : ""}.` : "";
@@ -159,7 +166,7 @@ $("#edit").addEventListener("click", () => {
 // ---------- painel ----------
 function emptySummary() {
   const comida = {};
-  ["salgado", "doce"].forEach((c) => { comida[c] = {}; DIETAS.forEach((t) => (comida[c][t] = 0)); });
+  ["salgado", "doce"].forEach((c) => { comida[c] = {}; DIETAS[c].forEach((t) => (comida[c][t] = 0)); });
   const bebidas = {}; BEBIDAS.forEach((b) => (bebidas[b] = 0));
   return { pessoas: 0, talvez: 0, respostas: 0, prendas: 0, comida, bebidas };
 }
@@ -170,7 +177,8 @@ function demoSummary() {
   if (d && d.presenca === "talvez") s.talvez += d.pessoas;
   if (d && d.presenca === "sim") {
     s.pessoas += d.pessoas;
-    if (d.comida && d.dieta) (d.comida === "ambos" ? ["salgado", "doce"] : [d.comida]).forEach((c) => s.comida[c][d.dieta]++);
+    if (d.dietaSalgado) s.comida.salgado[d.dietaSalgado]++;
+    if (d.dietaDoce) s.comida.doce[d.dietaDoce]++;
     d.bebidas.forEach((b) => (s.bebidas[b] = (s.bebidas[b] || 0) + 1));
     if (d.prenda === "sim") s.prendas++;
   }
@@ -184,13 +192,13 @@ function renderBoard(s) {
   const grid = $("#foodGrid");
   grid.innerHTML = "";
   ["salgado", "doce"].forEach((c) => {
-    const vals = DIETAS.map((t) => (s.comida[c] && s.comida[c][t]) || 0);
+    const vals = DIETAS[c].map((t) => (s.comida[c] && s.comida[c][t]) || 0);
     const total = vals.reduce((a, b) => a + b, 0);
     const max = Math.max(1, ...vals);
     const col = document.createElement("div");
     col.className = "col";
     col.innerHTML = `<h4>${c === "salgado" ? "Salgados" : "Doces"}<span>${total}</span></h4>` +
-      DIETAS.map((t, i) => `<div class="row"><span>${t}</span><span>${vals[i]}</span><div class="bar"><i style="width:${(vals[i] / max) * 100}%"></i></div></div>`).join("");
+      DIETAS[c].map((t, i) => `<div class="row"><span>${t}</span><span>${vals[i]}</span><div class="bar"><i style="width:${(vals[i] / max) * 100}%"></i></div></div>`).join("");
     grid.appendChild(col);
   });
 
@@ -200,7 +208,7 @@ function renderBoard(s) {
   $("#prendas").innerHTML = `<b>${np}</b> ${np === 1 ? "prenda extra" : "prendas extras"} pro bingo`;
 
   const faltaComida = [];
-  ["salgado", "doce"].forEach((c) => DIETAS.forEach((t) => { if (!(s.comida[c] && s.comida[c][t])) faltaComida.push(`${c} ${t}`); }));
+  ["salgado", "doce"].forEach((c) => DIETAS[c].forEach((t) => { if (!(s.comida[c] && s.comida[c][t])) faltaComida.push(`${c} ${t}`); }));
   const faltaBebida = ["Água / gelo", "Refri / suco"].filter((b) => !(s.bebidas && s.bebidas[b]));
   const parts = [];
   if (!s.pessoas && !s.talvez) parts.push("Ninguém confirmou ainda. Seja a primeira pessoa!");

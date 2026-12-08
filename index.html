@@ -124,12 +124,20 @@
           </div>
         </fieldset>
 
-        <fieldset class="field">
-          <legend class="lbl">Seu prato é</legend>
+        <fieldset class="field" id="wrapSalgado" hidden>
+          <legend class="lbl">Seu salgado é</legend>
           <div class="chips">
-            <label><input type="radio" name="dieta" value="carnista"><span>Carnista</span></label>
-            <label><input type="radio" name="dieta" value="vegetariano"><span>Vegetariano</span></label>
-            <label><input type="radio" name="dieta" value="vegano"><span>Vegano</span></label>
+            <label><input type="radio" name="dietaSalgado" value="carnista"><span>Carnista</span></label>
+            <label><input type="radio" name="dietaSalgado" value="vegetariano"><span>Vegetariano</span></label>
+            <label><input type="radio" name="dietaSalgado" value="vegano"><span>Vegano</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field" id="wrapDoce" hidden>
+          <legend class="lbl">Seu doce é</legend>
+          <div class="chips">
+            <label><input type="radio" name="dietaDoce" value="tradicional"><span>Tradicional</span></label>
+            <label><input type="radio" name="dietaDoce" value="vegano"><span>Vegano</span></label>
           </div>
         </fieldset>
 
