@@ -1,5 +1,5 @@
 // URL do Web App do Google Apps Script (termina em /exec). Vazio = modo demonstração, sem salvar na planilha.
-const API_URL = "";
+const API_URL = "https://script.google.com/macros/s/AKfycbwmFSvs7-sHq-82b_nAqDxB000AoE5KJc9tZvEKQ26RpycWwXNV8pkX3CXiRZhx6OiBPw/exec";
 // Link de convite do grupo do WhatsApp. Vazio = esconde os botões do grupo.
 const GROUP_URL = "";
 

@@ -1,7 +1,8 @@
-// Cole este código em Extensões > Apps Script de uma planilha nova do Google.
-// Depois: Implantar > Nova implantação > Tipo "App da Web"
-//   Executar como: Eu  |  Quem pode acessar: Qualquer pessoa
-// Copie a URL que termina em /exec e cole em API_URL no arquivo site/app.js.
+// Script do site da 3ª Ceia Natalina. Grava as confirmações na planilha abaixo.
+// Publicado como App da Web (Executar como: Eu | Acesso: Qualquer pessoa).
+// A URL /exec vai em API_URL no arquivo site/app.js.
+
+const SHEET_ID = "19aWum9qjS_Q83fl3v7FX8T7LI9sZ8fWtgSVgOTeN0Ss";
 
 const SHEET = "Respostas";
 const HEAD = ["id", "atualizado", "nome", "presenca", "pessoas", "comida", "dietaSalgado", "dietaDoce", "prato", "bebidas", "bebidaQual", "prenda", "prendaQual"];
@@ -9,7 +10,7 @@ const DIETAS = { salgado: ["carnista", "vegetariano", "vegano"], doce: ["tradici
 const BEBIDAS = ["Cerveja", "Vinho", "Espumante", "Destilado", "Drink pronto", "Refri / suco", "Água / gelo", "Outro"];
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SpreadsheetApp.openById(SHEET_ID);
   let sh = ss.getSheetByName(SHEET);
   if (!sh) { sh = ss.insertSheet(SHEET); sh.appendRow(HEAD); sh.setFrozenRows(1); }
   return sh;
@@ -33,7 +34,7 @@ function doPost(e) {
       clean_(d.bebidaQual), clean_(d.prenda, 5), clean_(d.prendaQual),
     ];
     const sh = sheet_();
-    const ids = sh.getRange(2, 1, Math.max(0, sh.getLastRow() - 1), 1).getValues().map((r) => r[0]);
+    const ids = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map((r) => r[0]) : [];
     const i = ids.indexOf(row[0]);
     if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
     return json_({ ok: true, summary: summary_() });
