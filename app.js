@@ -121,6 +121,7 @@ form.addEventListener("submit", async (e) => {
     if (!res || res.ok === false) throw new Error(res && res.error);
     save(payload);
     showDone(payload);
+    boardSeq++;
     if (res.summary) renderBoard(res.summary); else refreshBoard();
   } catch {
     err.textContent = "Não consegui enviar. Confere sua internet e tenta de novo.";
@@ -220,13 +221,17 @@ function renderBoard(s) {
   $("#missing").innerHTML = parts.join("<br>");
 }
 
+// evita que uma leitura antiga e lenta sobrescreva um resultado mais novo
+let boardSeq = 0;
 async function refreshBoard() {
   if (!API_URL) { renderBoard(demoSummary()); return; }
+  const seq = ++boardSeq;
   try {
     const r = await fetch(API_URL + "?action=summary");
-    renderBoard(await r.json());
+    const s = await r.json();
+    if (seq === boardSeq) renderBoard(s);
   } catch {
-    renderBoard(emptySummary());
+    if (seq === boardSeq) renderBoard(emptySummary());
   }
 }
 
