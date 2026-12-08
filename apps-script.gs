@@ -1,0 +1,71 @@
+// Cole este código em Extensões > Apps Script de uma planilha nova do Google.
+// Depois: Implantar > Nova implantação > Tipo "App da Web"
+//   Executar como: Eu  |  Quem pode acessar: Qualquer pessoa
+// Copie a URL que termina em /exec e cole em API_URL no arquivo site/app.js.
+
+const SHEET = "Respostas";
+const HEAD = ["id", "atualizado", "nome", "presenca", "pessoas", "comida", "dieta", "prato", "bebidas", "bebidaQual", "prenda", "prendaQual"];
+const DIETAS = ["carnista", "vegetariano", "vegano"];
+const BEBIDAS = ["Cerveja", "Vinho", "Espumante", "Destilado", "Drink pronto", "Refri / suco", "Água / gelo", "Outro"];
+
+function sheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET);
+  if (!sh) { sh = ss.insertSheet(SHEET); sh.appendRow(HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function clean_(v, max) { return String(v == null ? "" : v).slice(0, max || 80); }
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.action !== "rsvp" || !d.id || !d.nome) return json_({ ok: false, error: "dados inválidos" });
+    const row = [
+      clean_(d.id), new Date(), clean_(d.nome, 60), clean_(d.presenca, 10), Math.max(0, Math.min(6, +d.pessoas || 0)),
+      clean_(d.comida, 10), clean_(d.dieta, 15), clean_(d.prato), (d.bebidas || []).map(String).join(", ").slice(0, 200),
+      clean_(d.bebidaQual), clean_(d.prenda, 5), clean_(d.prendaQual),
+    ];
+    const sh = sheet_();
+    const ids = sh.getRange(2, 1, Math.max(0, sh.getLastRow() - 1), 1).getValues().map((r) => r[0]);
+    const i = ids.indexOf(row[0]);
+    if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    return json_({ ok: true, summary: summary_() });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doGet(e) {
+  return json_(summary_());
+}
+
+function summary_() {
+  const comida = {};
+  ["salgado", "doce"].forEach((c) => { comida[c] = {}; DIETAS.forEach((t) => (comida[c][t] = 0)); });
+  const bebidas = {}; BEBIDAS.forEach((b) => (bebidas[b] = 0));
+  const s = { pessoas: 0, talvez: 0, respostas: 0, prendas: 0, comida, bebidas };
+  const sh = sheet_();
+  if (sh.getLastRow() < 2) return s;
+  sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getValues().forEach((r) => {
+    const o = {}; HEAD.forEach((h, k) => (o[h] = r[k]));
+    s.respostas++;
+    if (o.presenca === "talvez") s.talvez += +o.pessoas || 0;
+    if (o.presenca !== "sim") return;
+    s.pessoas += +o.pessoas || 0;
+    if (o.comida && o.dieta && DIETAS.includes(o.dieta)) {
+      (o.comida === "ambos" ? ["salgado", "doce"] : [o.comida]).forEach((c) => { if (comida[c]) comida[c][o.dieta]++; });
+    }
+    String(o.bebidas || "").split(", ").filter(Boolean).forEach((b) => (bebidas[b] = (bebidas[b] || 0) + 1));
+    if (o.prenda === "sim") s.prendas++;
+  });
+  return s;
+}
